@@ -398,6 +398,82 @@ button {
   overflow: hidden;
 }
 
+.photo-image {
+  aspect-ratio: 1;
+}
+
+.photo-card-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.photo-card-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.meta-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail-image {
+  max-height: 70vh;
+  border-radius: 8px;
+}
+
+.empty-state {
+  padding: 18px;
+  text-align: center;
+}
+
+.message {
+  margin: 12px 0;
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.error {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+.hidden-input {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .photo-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .direction-map {
+    gap: 8px;
+  }
+
+  .direction-tile,
+  .direction-center {
+    min-height: 84px;
+    padding: 10px;
+  }
+
+  .direction-target {
+    min-height: 38px;
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+
 /* 追従アニメーション用 */
 .image-wrapper {
   position: relative;

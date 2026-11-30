@@ -23,6 +23,7 @@ const translateY = ref(0)
 const tiltX = ref(0)
 const tiltY = ref(0)
 const isDragging = ref(false)
+const isBusy = ref(false)
 const overlayOpacity = ref(0)
 const overlayColor = ref('rgba(0,0,0,0)')
 
@@ -90,24 +91,36 @@ function resolveDirection(deltaX: number, deltaY: number): FlickDirection | null
   return deltaY > 0 ? 'down' : 'up'
 }
 
-async function classify(direction: FlickDirection) {
+async function classify(direction: FlickDirection): Promise<boolean> {
   error.value = ''
 
   if (!draft.value) {
     error.value = '分類待ちの写真がありません。'
-    return
+    return false
   }
 
   try {
     const photo = await db.classifyDraft(draft.value, direction)
     await navigateTo(`/photos/${photo.id}`)
+    return true
   } catch (err) {
     error.value = err instanceof Error ? err.message : '分類に失敗しました。'
+    return false
   }
 }
 
 function categoryFor(direction: FlickDirection) {
   return categories.value.find((category) => category.direction === direction)
+}
+
+async function classifyByButton(direction: FlickDirection) {
+  if (isBusy.value) return
+  isBusy.value = true
+  const classified = await classify(direction)
+  if (!classified) {
+    resetCard()
+    isBusy.value = false
+  }
 }
 
 /* --- Drag / animation handlers --- */
@@ -126,13 +139,13 @@ const tiltStyle = computed(() => ({
 const overlayStyle = computed(() => ({
   background: overlayColor.value,
   opacity: overlayOpacity.value,
-  pointerEvents: 'none',
   position: 'absolute',
   inset: '0',
   borderRadius: '8px',
 }))
 
 function onPointerDown(e: PointerEvent) {
+  if (isBusy.value) return
   try { wrapperRef.value?.setPointerCapture(e.pointerId) } catch {}
   startPoint.value = { x: e.clientX, y: e.clientY }
   isDragging.value = true
@@ -140,7 +153,7 @@ function onPointerDown(e: PointerEvent) {
 }
 
 function onPointerMove(e: PointerEvent) {
-  if (!isDragging.value || !startPoint.value) return
+  if (isBusy.value || !isDragging.value || !startPoint.value) return
   const dx = e.clientX - startPoint.value.x
   const dy = e.clientY - startPoint.value.y
   updateDragPosition(dx, dy)
@@ -163,7 +176,7 @@ function updateDragPosition(dx: number, dy: number) {
 }
 
 async function onPointerUp(e: PointerEvent) {
-  if (!isDragging.value || !startPoint.value) return
+  if (isBusy.value || !isDragging.value || !startPoint.value) return
   const dx = e.clientX - startPoint.value.x
   const dy = e.clientY - startPoint.value.y
   const dir = resolveDirection(dx, dy)
@@ -173,32 +186,35 @@ async function onPointerUp(e: PointerEvent) {
   activeDirection.value = null
 
   if (dir) {
+    isBusy.value = true
     await animateOffscreen(dir)
-    await classify(dir)
-    translateX.value = 0
-    translateY.value = 0
-    tiltX.value = 0
-    tiltY.value = 0
-    overlayOpacity.value = 0
-    startPoint.value = null
-    await load()
+    const classified = await classify(dir)
+    if (!classified) {
+      await springBack()
+      resetCard()
+      isBusy.value = false
+    }
   } else {
     await springBack()
-    translateX.value = 0
-    translateY.value = 0
-    tiltX.value = 0
-    tiltY.value = 0
-    overlayOpacity.value = 0
-    startPoint.value = null
+    resetCard()
   }
 }
 
 function onPointerCancel() {
-  if (!isDragging.value) return
+  if (isBusy.value || !isDragging.value) return
   isDragging.value = false
   tiltX.value = 0
   tiltY.value = 0
   springBack().catch(() => {})
+  resetCard()
+}
+
+function resetCard() {
+  translateX.value = 0
+  translateY.value = 0
+  tiltX.value = 0
+  tiltY.value = 0
+  overlayOpacity.value = 0
   startPoint.value = null
   activeDirection.value = null
 }
@@ -254,16 +270,28 @@ async function animateOffscreen(direction: FlickDirection) {
 
 /* spring back to origin */
 function springBack() {
+  const el = wrapperRef.value
+  if (!el) return Promise.resolve()
+  el.style.transition = 'transform 450ms cubic-bezier(.2,.8,.3,1)'
+  el.style.transform = 'translate(0px,0px)'
+  return waitForTransition(el, 'transform', 550)
+}
+
+function waitForTransition(el: HTMLElement, propertyName: 'transform', fallbackMs: number) {
   return new Promise<void>((resolve) => {
-    const el = wrapperRef.value
-    if (!el) { resolve(); return }
-    el.style.transition = 'transform 450ms cubic-bezier(.2,.8,.3,1)'
-    el.style.transform = 'translate(0px,0px)'
-    const onEnd = () => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(fallback)
       el.removeEventListener('transitionend', onEnd)
       el.style.transition = ''
       resolve()
     }
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target === el && event.propertyName === propertyName) finish()
+    }
+    const fallback = window.setTimeout(finish, fallbackMs)
     el.addEventListener('transitionend', onEnd)
   })
 }
@@ -317,7 +345,8 @@ onUnmounted(() => {
           :key="direction"
           class="secondary-button"
           type="button"
-          @click="classify(direction)"
+          :disabled="isBusy"
+          @click="classifyByButton(direction)"
         >
           {{ directionLabels[direction] }}
         </button>

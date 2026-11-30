@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
+    "postbuild": "node scripts/copy-current-state.mjs",
     "generate": "nuxt generate",
+    "postgenerate": "node scripts/copy-current-state.mjs",
     "preview": "nuxt preview"
   },
   "dependencies": {

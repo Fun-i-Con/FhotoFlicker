@@ -261,6 +261,6 @@ create policy "photos_obj_delete_own" on storage.objects for delete to authentic
 | 2-b. Repository への分割 | 実装済み（ブランチ `refactor-repository`） |
 | 3. プロジェクト作成とテーブル設計 | 完了（2026-11-16 に反映。4 と 5 の SQL も同じマイグレーションに含めた） |
 | 4. ログインと権限 | 匿名ログイン（Turnstile 付き）を実装済み。匿名ログインの有効化、Turnstile の設定、2 ユーザーで相手のデータが見えないことの確認は完了（2026-12-07） |
-| 5. 写真の保存 | 実装済み（縮小してアップロード、期限付き URL で表示）。実環境での確認は未着手 |
-| 6. アプリへの組み込みと公開 | Supabase 版 Repository を実装済み。接続先が未設定なら IndexedDB 版で動く。GitHub の Variables 設定は未着手 |
+| 5. 写真の保存 | 実装済み（縮小してアップロード、期限付き URL で表示）。Supabase につないで撮影・分類・一覧・詳細・削除が動くこと、101 枚目が拒否されることを確認済み（2026-12-07） |
+| 6. アプリへの組み込みと公開 | Supabase 版 Repository を実装済み。接続先が未設定なら IndexedDB 版で動く。GitHub の Variables（Supabase の URL・キー、Turnstile のサイトキー）は 2026-12-07 に登録済み |
 | 7. 運用 | 未着手 |

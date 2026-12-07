@@ -492,7 +492,7 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .capture-location > div {
@@ -502,7 +502,7 @@ button {
 }
 
 .capture-location span {
-  color: var(--muted);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 700;
 }
@@ -589,9 +589,9 @@ button {
   justify-items: center;
   gap: 3px;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
   padding: 6px;
-  background: var(--surface);
+  background: var(--color-surface);
   text-align: center;
 }
 
@@ -603,7 +603,7 @@ button {
 }
 
 .pending-card-count {
-  color: var(--muted);
+  color: var(--color-text-muted);
   font-size: 11px;
 }
 

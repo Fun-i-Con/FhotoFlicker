@@ -5,12 +5,6 @@ const { categoryRepository, photoRepository } = useRepositories()
 const categories = ref<Category[]>([])
 const photos = ref<PhotoItem[]>([])
 const loading = ref(true)
-const supabase = useSupabase()
-
-async function signOut() {
-  await supabase?.auth.signOut()
-  await navigateTo('/login')
-}
 
 onMounted(async () => {
   categories.value = await categoryRepository.list()
@@ -52,9 +46,5 @@ onMounted(async () => {
         分類済み {{ photos.length }} 件 / 工程 {{ categories.length }} 件
       </div>
     </template>
-
-    <div v-if="supabase" class="button-row">
-      <button class="secondary-button" type="button" @click="signOut">ログアウト</button>
-    </div>
   </AppShell>
 </template>

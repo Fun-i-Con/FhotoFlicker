@@ -37,14 +37,14 @@ Supabase は PostgreSQL に、認証・ファイル保存（Storage）・自動�
 
 | 項目 | 案 |
 | --- | --- |
-| データの持ち主 | ユーザーごと（自分の写真だけ見える）。チームで共有する場合は、チームを表すテーブルが追加で必要 |
-| ログイン方法 | メールの 6 桁コード（Email OTP）または Google ログイン。マジックリンクは使わない（下記） |
-| 新規登録を許すか | 許すと、公開されている publishable キーで誰でもアカウントを作り、Storage を使える。招待したユーザーだけにする案もある |
+| データの持ち主 | **決定（2026-11-16）**: ユーザーごと（自分の写真だけ見える） |
+| ログイン方法 | **決定（2026-12-07）**: 匿名ログイン（`signInAnonymously`）。アプリを開くだけで使え、匿名のユーザーにも `auth.uid()` が付くので RLS で他人の写真を見えなくできる。誰でもユーザーを作れるため Cloudflare Turnstile で CAPTCHA をかける。ブラウザのデータを消すと写真に戻れなくなるので、端末をまたぐ・バックアップが要るときは Google との連携（`linkIdentity`）を後から足す。メールは使わない（2026-11-16 の Google ログインのみの決定を変更） |
+| 新規登録を許すか | **決定（2026-11-16）**: 誰でも登録できる。1 人が Storage の枠を使い切らないよう、写真は 1 人 100 枚・1 枚 2MB までに制限する。Storage へのアップロードは `photos` の行があるパスにだけ許し、枚数の上限を Storage にも効かせる |
 | 工程を削除したときの写真 | 分類済みのまま「工程なし」として残す（`classified_at` で分類済みかを判定）。工程の削除を禁止する（`on delete restrict`）案もある。docs/current-state.md の確認ポイント 7 への答え |
 | 工程の数 | 上下左右の 4 つまで（`direction` は必須）。docs/current-state.md の確認ポイント 5 への答え |
 | オフライン対応 | 最初はオンライン専用。ただしアップロードに失敗したときに再送するか、撮影データを一時的に端末に残すかは決めておく |
 | 既存データの移行 | 移行しない |
-| 開発環境 | Supabase のプロジェクトを開発用と本番用の 2 つ作る。無料プランの有効プロジェクト枠 2 つを使い切る点に注意。手元で `supabase start`（Docker が必要）を使ってもよい |
+| 開発環境 | **決定（2026-11-16）**: Supabase のプロジェクトは 1 つだけ作り、開発中もそれを使う。既存データを移行しないので、公開前は壊しても作り直せるため。公開前にテスト用のアカウントと写真を消す。公開後にテーブルを変えるときは、手元の `supabase start`（Docker が必要）で試してから反映する |
 | Nuxt 4 への更新 | Nuxt 3 は 2026-07-31 でサポート終了（https://nuxt.com/docs/3.x/migration/overview ）。認証を入れる前に Nuxt 4 へ上げるか決める |
 
 マジックリンクを使わない理由:
@@ -78,6 +78,8 @@ Supabase は PostgreSQL に、認証・ファイル保存（Storage）・自動�
 - CLI の流れ: `supabase init` → `supabase link` → `supabase migration new <名前>` で `supabase/migrations/` に SQL を書く → `supabase db push` で反映する
 - テーブル作成と同じマイグレーションに、GRANT・RLS の有効化・ポリシーまで含める。テーブルだけを先に反映すると、RLS のない状態が生まれるため
   - 2026 年から、public スキーマの新しいテーブルは Data API に自動で公開されなくなった。GRANT がないと supabase-js からのクエリが `permission denied` で拒否される（https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically ）
+
+以下の SQL は検討時の案で、実際に反映する内容は `supabase/migrations/20261116000000_initial_schema.sql` にある（枚数の上限と、Storage のアップロード条件が案から変わっている）。
 
 テーブル定義（案）:
 
@@ -146,7 +148,7 @@ grant select, insert, update, delete on public.places, public.categories, public
   - `created_at` は撮影時刻、`classified_at` は分類した時刻になる。現在の `PhotoItem.createdAt`（分類時刻）とは意味が変わるので、一覧の並び順を確認する
 - 工程・場所を削除したときは、写真を残して紐づけだけ外す（`on delete set null (列名)`、PostgreSQL 15 以降）
 - 外部キーを `(id, user_id)` の組にしているのは、他人の工程・場所の id を自分の写真に紐づけられないようにするため。外部キーのチェックは RLS を通らない（https://www.postgresql.org/docs/current/ddl-rowsecurity.html ）
-- `anon` ロールには何も GRANT しない（ログイン必須のため）
+- `anon` ロールには何も GRANT しない（ログイン必須のため）。匿名ログインのユーザーは `authenticated` ロールになる
 
 初期の工程データは、ユーザー登録時の trigger で入れる（https://supabase.com/docs/guides/auth/managing-user-data ）。
 
@@ -198,6 +200,11 @@ create policy "photos_delete_own" on public.photos for delete to authenticated
   - Redirect URLs（許可する一覧）: 本番の URL と、開発用の `http://localhost:3000/**`
   - `signInWithOtp` / `signInWithOAuth` の `redirectTo` には baseURL（`/FhotoFlicker/`）を含めた URL を渡す
   - GitHub Pages では深いパスが 404.html 経由で表示される（HTTP ステータスは 404）ため、戻り先はルートの `/FhotoFlicker/` にする
+- 匿名ログイン（https://supabase.com/docs/guides/auth/auth-anonymous ）
+  - Authentication → Sign In / Providers で「Allow anonymous sign-ins」を有効にし、Email は無効にする
+  - Cloudflare で Turnstile のウィジェットを作り（ホスト名は `fun-i-con.github.io` と `localhost`）、シークレットキーを Authentication → Attack Protection の CAPTCHA に設定する。サイトキーは `NUXT_PUBLIC_TURNSTILE_SITE_KEY` に入れる
+  - ログアウトすると匿名ユーザーには二度と戻れないので、ログアウトの操作は置かない
+  - 使われなくなった匿名ユーザーと写真の削除は運用で決める
 - Google ログインを使う場合は、Google Cloud で OAuth クライアントを作り、`https://<project-ref>.supabase.co/auth/v1/callback` を登録する
 - メールの 6 桁コードを使う場合は、メールテンプレートに `{{ .Token }}` を入れ、`signInWithOtp` の後に `verifyOtp` を呼ぶ
 - ログイン画面を作り、ログインしていない場合はログイン画面へ移動させる
@@ -249,7 +256,11 @@ create policy "photos_obj_delete_own" on storage.objects for delete to authentic
 | 手順 | 状況 |
 | --- | --- |
 | 方針決め | 未着手（チームで決める） |
-| 1. 準備 | PR #39 修正中 |
-| 2-a. 純粋な関数の切り出し | 実装済み（ブランチ `refactor-pure-functions`） |
-| 2-b. Repository への分割 | PR #39 のマージ待ち |
-| 3〜7 | 未着手 |
+| 1. 準備 | 完了（PR #39 マージ済み） |
+| 2-a. 純粋な関数の切り出し | 完了（PR #40 マージ済み） |
+| 2-b. Repository への分割 | 実装済み（ブランチ `refactor-repository`） |
+| 3. プロジェクト作成とテーブル設計 | 完了（2026-11-16 に反映。4 と 5 の SQL も同じマイグレーションに含めた） |
+| 4. ログインと権限 | 匿名ログイン（Turnstile 付き）を実装済み。匿名ログインの有効化、Turnstile の設定、2 ユーザーで相手のデータが見えないことの確認は完了（2026-12-07） |
+| 5. 写真の保存 | 実装済み（縮小してアップロード、期限付き URL で表示）。Supabase につないで撮影・分類・一覧・詳細・削除が動くこと、101 枚目が拒否されることを確認済み（2026-12-07） |
+| 6. アプリへの組み込みと公開 | Supabase 版 Repository を実装済み。接続先が未設定なら IndexedDB 版で動く。GitHub の Variables（Supabase の URL・キー、Turnstile のサイトキー）は 2026-12-07 に登録済み |
+| 7. 運用 | 未着手 |

@@ -5,7 +5,7 @@ interface DraftPreview extends DraftPhoto {
   url: string
 }
 
-const db = usePhotoDb()
+const { categoryRepository, placeRepository, photoRepository } = useRepositories()
 const categories = ref<Category[]>([])
 const places = ref<Place[]>([])
 const photos = ref<PhotoItem[]>([])
@@ -15,27 +15,29 @@ const loading = ref(true)
 const error = ref('')
 
 function revokePreviews() {
-  draftPreviews.value.forEach((draft) => URL.revokeObjectURL(draft.url))
+  draftPreviews.value.forEach((draft) => photoRepository.releaseImageUrl(draft.url))
   draftPreviews.value = []
 }
 
 async function loadHome() {
   try {
-    await db.init()
     const [loadedCategories, loadedPlaces, loadedPhotos, drafts] = await Promise.all([
-      db.getCategories(),
-      db.getPlaces(),
-      db.getPhotos(),
-      db.getDrafts()
+      categoryRepository.list(),
+      placeRepository.list(),
+      photoRepository.list(),
+      photoRepository.listDrafts()
     ])
 
     categories.value = loadedCategories
     places.value = loadedPlaces
     photos.value = loadedPhotos
     pendingCount.value = drafts.length
-    draftPreviews.value = drafts.slice(0, 3).map((draft) => ({
+
+    const previewDrafts = drafts.slice(0, 3)
+    const urls = await photoRepository.getImageUrls(previewDrafts.map((draft) => draft.id))
+    draftPreviews.value = previewDrafts.map((draft) => ({
       ...draft,
-      url: db.createObjectUrl(draft)
+      url: urls.get(draft.id) || ''
     }))
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'データの読み込みに失敗しました。'

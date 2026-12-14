@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { usePhotoDb } from '~/composables/usePhotoDb'
+import { useRepositories } from '~/composables/useRepositories'
 import type { DraftPhoto, Place } from '~/types/photo'
+import { selectNearestPlace } from '~/utils/geo'
 
-const db = usePhotoDb()
+const { placeRepository, photoRepository } = useRepositories()
 const places = ref<Place[]>([])
 const selectedPlaceId = ref('')
 const photoInput = ref<HTMLInputElement | null>(null)
@@ -34,21 +35,22 @@ function getLocationErrorMessage(code: number) {
 }
 
 async function loadPlaces() {
-  places.value = await db.getPlaces()
+  places.value = await placeRepository.list()
 }
 
 async function loadDrafts() {
-  const drafts = await db.getDrafts()
+  const drafts = await photoRepository.listDrafts()
   pendingCount.value = drafts.length
   latestDraft.value = drafts[drafts.length - 1] || null
 
   if (latestDraftImageUrl.value) {
-    URL.revokeObjectURL(latestDraftImageUrl.value)
+    photoRepository.releaseImageUrl(latestDraftImageUrl.value)
     latestDraftImageUrl.value = ''
   }
 
   if (latestDraft.value) {
-    latestDraftImageUrl.value = db.createObjectUrl(latestDraft.value)
+    const urls = await photoRepository.getImageUrls([latestDraft.value.id])
+    latestDraftImageUrl.value = urls.get(latestDraft.value.id) || ''
   }
 }
 
@@ -71,7 +73,7 @@ function requestCurrentLocation() {
   navigator.geolocation.getCurrentPosition(
     async (position) => {
       try {
-        const nearestPlace = await db.findNearestPlace(position.coords.latitude, position.coords.longitude)
+        const nearestPlace = selectNearestPlace(await placeRepository.list(), position.coords.latitude, position.coords.longitude)
         selectedPlaceId.value = nearestPlace?.id || ''
         locationMessage.value = nearestPlace
           ? `現在地に最も近い場所として「${nearestPlace.name}」を選択しました。`
@@ -101,7 +103,6 @@ async function initializeCapture() {
   locationMessage.value = ''
 
   try {
-    await db.init()
     await loadPlaces()
     await loadDrafts()
     requestCurrentLocation()
@@ -137,8 +138,7 @@ async function savePhotoForLater(file: File) {
 
   isSaving.value = true
   try {
-    await db.init()
-    await db.saveDraft(file, selectedPlaceId.value || undefined)
+    await photoRepository.addDraft(file, selectedPlaceId.value || undefined)
     await loadDrafts()
     saveMessage.value = `保存しました（分類待ち ${pendingCount.value}枚）`
   } catch (err) {
@@ -153,7 +153,7 @@ onMounted(initializeCapture)
 
 onUnmounted(() => {
   if (latestDraftImageUrl.value) {
-    URL.revokeObjectURL(latestDraftImageUrl.value)
+    photoRepository.releaseImageUrl(latestDraftImageUrl.value)
   }
 })
 </script>

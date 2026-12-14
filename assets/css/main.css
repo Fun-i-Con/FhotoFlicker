@@ -811,6 +811,10 @@ button {
     grid-column: 2;
     grid-row: 1;
   }
+
+  .home-link-row-categories .home-link-arrow {
+    grid-column: 3;
+  }
 }
 
 @media (max-width: 420px) {

@@ -22,11 +22,11 @@ type StoredImage = Blob | ArrayBuffer
 type StoredDraftPhoto = DraftPhoto & { image: StoredImage }
 type StoredPhotoItem = PhotoItem & { image: StoredImage }
 
-const defaultColors: Record<FlickDirection, string> = {
-  up: '#2563eb',
-  right: '#16a34a',
-  down: '#f59e0b',
-  left: '#dc2626'
+export const defaultColors: Record<FlickDirection, string> = {
+  up: '#1d4ed8',
+  right: '#facc15',
+  down: '#15803d',
+  left: '#e879f9'
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined

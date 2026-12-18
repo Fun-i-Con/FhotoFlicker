@@ -196,10 +196,10 @@ create policy "photos_delete_own" on public.photos for delete to authenticated
 ```
 
 - リダイレクト設定（https://supabase.com/docs/guides/auth/redirect-urls ）
-  - Site URL（1 つだけ）: `https://<owner>.github.io/FhotoFlicker/`
+  - Site URL（1 つだけ）: `https://<owner>.github.io/PhotoFlicker/`
   - Redirect URLs（許可する一覧）: 本番の URL と、開発用の `http://localhost:3000/**`
-  - `signInWithOtp` / `signInWithOAuth` の `redirectTo` には baseURL（`/FhotoFlicker/`）を含めた URL を渡す
-  - GitHub Pages では深いパスが 404.html 経由で表示される（HTTP ステータスは 404）ため、戻り先はルートの `/FhotoFlicker/` にする
+  - `signInWithOtp` / `signInWithOAuth` の `redirectTo` には baseURL（`/PhotoFlicker/`）を含めた URL を渡す
+  - GitHub Pages では深いパスが 404.html 経由で表示される（HTTP ステータスは 404）ため、戻り先はルートの `/PhotoFlicker/` にする
 - 匿名ログイン（https://supabase.com/docs/guides/auth/auth-anonymous ）
   - Authentication → Sign In / Providers で「Allow anonymous sign-ins」を有効にし、Email は無効にする
   - Cloudflare で Turnstile のウィジェットを作り（ホスト名は `fun-i-con.github.io` と `localhost`）、シークレットキーを Authentication → Attack Protection の CAPTCHA に設定する。サイトキーは `NUXT_PUBLIC_TURNSTILE_SITE_KEY` に入れる

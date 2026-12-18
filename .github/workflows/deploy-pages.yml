@@ -38,7 +38,7 @@ jobs:
       - name: Generate site
         run: npx nuxt build --preset github_pages
         env:
-          NUXT_APP_BASE_URL: /FhotoFlicker/
+          NUXT_APP_BASE_URL: /PhotoFlicker/
           NUXT_PUBLIC_SUPABASE_URL: ${{ vars.NUXT_PUBLIC_SUPABASE_URL }}
           NUXT_PUBLIC_SUPABASE_KEY: ${{ vars.NUXT_PUBLIC_SUPABASE_KEY }}
           NUXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NUXT_PUBLIC_TURNSTILE_SITE_KEY }}
